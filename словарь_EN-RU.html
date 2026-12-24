@@ -438,6 +438,15 @@
   .verbs-table tr.verbs-group td { background: var(--accent-dim); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 8px 14px; }
   .verbs-empty { display: none; text-align: center; padding: 24px; color: var(--muted2); }
 
+  /* ── VERB GAME ── */
+  #vgameView { max-width: 560px; margin: 0 auto; padding: 32px 16px calc(80px + env(safe-area-inset-bottom, 0px)); display: none; }
+  .vg-translation { text-align: center; color: var(--muted2); font-size: 15px; margin: -20px 0 26px; }
+  .vg-field { margin-bottom: 14px; }
+  .vg-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted2); margin-bottom: 6px; }
+  .vg-field .game-input { width: 100%; box-sizing: border-box; }
+  #vgSubmit { width: 100%; margin-top: 6px; }
+  .tab-bar-inner { overflow-x: auto; }
+
   /* ── GAME VIEW ── */
   #gameView { max-width: 560px; margin: 0 auto; padding: 32px 16px calc(80px + env(safe-area-inset-bottom, 0px)); display: none; }
   .game-header {
@@ -605,6 +614,10 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
       Глаголы
     </button>
+    <button class="tab-btn" id="tabVGame">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      Игра: глаголы
+    </button>
   </div>
 </nav>
 
@@ -714,6 +727,51 @@
       <tbody id="verbsBody"></tbody>
     </table>
     <div class="verbs-empty" id="verbsEmpty">Ничего не найдено</div>
+  </div>
+</div>
+
+<!-- Verb Game View -->
+<div id="vgameView">
+  <div class="game-topics-bar">
+    <button class="tbtn" id="vgPoolBtn"><span id="vgPoolLabel">Мои глаголы</span></button>
+    <button class="tbtn" id="vgSizeBtn"><span id="vgSizeLabel">10 глаголов</span></button>
+  </div>
+  <div class="game-header">
+    <div class="game-progress-text">Глагол <span id="vgNum">1</span> из <span id="vgTotal">10</span></div>
+    <div class="game-score-display">Очки: <span id="vgScore">0</span></div>
+  </div>
+  <div class="game-progress-bar-wrap"><div class="game-progress-bar" id="vgBar"></div></div>
+  <div class="game-card" id="vgCard">
+    <div class="game-word-en" id="vgInf">—</div>
+    <div class="vg-translation" id="vgRu"></div>
+    <div class="vg-field">
+      <label class="vg-label" for="vgIn1">Past Simple</label>
+      <input type="text" id="vgIn1" class="game-input" placeholder="например: went" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="vg-field">
+      <label class="vg-label" for="vgIn2">Past Participle</label>
+      <input type="text" id="vgIn2" class="game-input" placeholder="например: gone" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <button class="game-submit-btn" id="vgSubmit">Проверить</button>
+    <div class="game-feedback" id="vgFeedback"></div>
+  </div>
+  <div class="game-results" id="vgResults">
+    <div class="results-stats">
+      <div class="results-stat results-stat-correct"><span class="results-stat-num" id="vgResCorrect">0</span><span class="results-stat-label">правильно</span></div>
+      <div class="results-stat results-stat-wrong"><span class="results-stat-num" id="vgResWrong">0</span><span class="results-stat-label">ошибок</span></div>
+    </div>
+    <div class="results-message" id="vgResMsg"></div>
+    <button class="btn-new-round" id="vgNewRound">Новый раунд</button>
+    <div class="results-word-lists">
+      <div class="results-section" id="vgWrongSec">
+        <div class="results-section-title results-section-title-wrong" id="vgWrongTitle">Ошибки</div>
+        <div id="vgWrongList"></div>
+      </div>
+      <div class="results-section" id="vgCorrectSec">
+        <div class="results-section-title results-section-title-correct" id="vgCorrectTitle">Правильно</div>
+        <div id="vgCorrectList"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -3055,11 +3113,120 @@ function renderVerbs(q) {
 renderVerbs('');
 document.getElementById('verbsSearch').addEventListener('input', e => renderVerbs(e.target.value));
 
+
+// ── IRREGULAR VERBS GAME ──────────────────────────────────────
+const vgViewEl = document.getElementById('vgameView');
+const vgEl = id => document.getElementById(id);
+let vgCfg = lsParse('dict-vgame-config', { pool: 'my', size: 10 });
+let vgQueue = [], vgIdx = 0, vgScore = 0, vgResults = [], vgChecked = false;
+
+function vgVariants(form) {
+  let s = form.replace(/\s*\/[^\/\s][^\/]*\/\s*/g, ' ');
+  const extra = [];
+  s = s.replace(/\(([^)]*)\)/g, (m, inner) => { extra.push(inner.replace(/^[^:]*:\s*/, '')); return ' '; });
+  return s.split('/').concat(extra).map(x => x.trim().toLowerCase()).filter(Boolean);
+}
+function vgIsRight(answer, form) {
+  const ok = new Set(vgVariants(form));
+  const parts = answer.toLowerCase().split('/').map(x => x.trim()).filter(Boolean);
+  return parts.length > 0 && parts.every(p => ok.has(p));
+}
+function vgShuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function vgPoolList() { return vgCfg.pool === 'my' ? IRREGULAR_VERBS.slice(0, IRREGULAR_FIRST) : IRREGULAR_VERBS; }
+function vgRoundSize() { const n = vgPoolList().length; return vgCfg.size === 'all' ? n : Math.min(vgCfg.size, n); }
+function vgUpdateLabels() {
+  vgEl('vgPoolLabel').textContent = vgCfg.pool === 'my' ? 'Мои глаголы (' + IRREGULAR_FIRST + ')' : 'Все глаголы (' + IRREGULAR_VERBS.length + ')';
+  vgEl('vgSizeLabel').textContent = vgCfg.size === 'all' ? 'Все из списка (' + vgPoolList().length + ')' : vgRoundSize() + ' глаголов';
+}
+function vgSave() { lsSet('dict-vgame-config', JSON.stringify(vgCfg)); vgUpdateLabels(); vgStart(); }
+vgEl('vgPoolBtn').addEventListener('click', () => { vgCfg.pool = vgCfg.pool === 'my' ? 'all' : 'my'; vgSave(); });
+vgEl('vgSizeBtn').addEventListener('click', () => {
+  const order = [10, 20, 'all'];
+  vgCfg.size = order[(order.indexOf(vgCfg.size) + 1) % order.length];
+  vgSave();
+});
+
+function vgStart() {
+  vgQueue = vgShuffle(vgPoolList().slice()).slice(0, vgRoundSize());
+  vgIdx = 0; vgScore = 0; vgResults = [];
+  vgEl('vgResults').style.display = 'none';
+  vgEl('vgCard').style.display = '';
+  vgEl('vgTotal').textContent = vgQueue.length;
+  vgEl('vgScore').textContent = 0;
+  vgUpdateLabels();
+  vgShow();
+}
+function vgShow() {
+  const v = vgQueue[vgIdx];
+  vgChecked = false;
+  vgEl('vgNum').textContent = vgIdx + 1;
+  vgEl('vgBar').style.width = (vgIdx / vgQueue.length * 100) + '%';
+  vgEl('vgInf').textContent = v[0];
+  vgEl('vgRu').textContent = v[3];
+  [vgEl('vgIn1'), vgEl('vgIn2')].forEach(i => { i.value = ''; i.disabled = false; i.classList.remove('correct-border', 'wrong-border'); });
+  vgEl('vgFeedback').textContent = ''; vgEl('vgFeedback').className = 'game-feedback';
+  vgEl('vgSubmit').textContent = 'Проверить';
+  vgEl('vgIn1').focus();
+}
+function vgCheck() {
+  const v = vgQueue[vgIdx];
+  const a1 = vgEl('vgIn1').value.trim(), a2 = vgEl('vgIn2').value.trim();
+  if (!a1 && !a2) return;
+  const ok1 = vgIsRight(a1, v[1]), ok2 = vgIsRight(a2, v[2]);
+  vgEl('vgIn1').classList.add(ok1 ? 'correct-border' : 'wrong-border');
+  vgEl('vgIn2').classList.add(ok2 ? 'correct-border' : 'wrong-border');
+  vgEl('vgIn1').disabled = vgEl('vgIn2').disabled = true;
+  const ok = ok1 && ok2;
+  if (ok) vgScore++;
+  vgResults.push({ v, a1, a2, ok });
+  vgEl('vgScore').textContent = vgScore;
+  const fb = vgEl('vgFeedback');
+  fb.className = 'game-feedback ' + (ok ? 'correct' : 'wrong');
+  fb.textContent = ok ? 'Правильно!' : 'Неверно. Правильно: ' + v[0] + ' – ' + v[1] + ' – ' + v[2];
+  vgChecked = true;
+  const last = vgIdx === vgQueue.length - 1;
+  vgEl('vgSubmit').textContent = last ? 'Результаты' : 'Дальше';
+  vgEl('vgSubmit').focus();
+}
+function vgNext() {
+  vgIdx++;
+  if (vgIdx >= vgQueue.length) vgFinish(); else vgShow();
+}
+function vgItem(r) {
+  const user = (r.a1 || '—') + ' – ' + (r.a2 || '—');
+  return '<div class="results-word-item ' + (r.ok ? 'item-correct' : 'item-wrong') + '"><div class="results-item-row"><span class="results-item-en">' + esc(r.v[0]) + '</span><span class="results-item-sep">–</span><span class="results-item-ru">' + esc(r.v[1] + ' – ' + r.v[2]) + '</span></div>' + (r.ok ? '' : '<div class="results-item-user">Ваш ответ: <s>' + esc(user) + '</s></div>') + '</div>';
+}
+function vgFinish() {
+  vgEl('vgBar').style.width = '100%';
+  vgEl('vgCard').style.display = 'none';
+  vgEl('vgResults').style.display = 'block';
+  const good = vgResults.filter(r => r.ok), bad = vgResults.filter(r => !r.ok);
+  vgEl('vgResCorrect').textContent = good.length;
+  vgEl('vgResWrong').textContent = bad.length;
+  const pct = Math.round(good.length / vgResults.length * 100);
+  vgEl('vgResMsg').textContent = pct === 100 ? 'Отлично! Все формы верны!' : pct >= 70 ? 'Хороший результат, продолжайте!' : 'Стоит повторить — загляните во вкладку «Глаголы».';
+  vgEl('vgWrongSec').style.display = bad.length ? '' : 'none';
+  vgEl('vgCorrectSec').style.display = good.length ? '' : 'none';
+  vgEl('vgWrongTitle').textContent = 'Ошибки — ' + bad.length;
+  vgEl('vgCorrectTitle').textContent = 'Правильно — ' + good.length;
+  vgEl('vgWrongList').innerHTML = bad.map(vgItem).join('');
+  vgEl('vgCorrectList').innerHTML = good.map(vgItem).join('');
+}
+vgEl('vgSubmit').addEventListener('click', () => { if (vgChecked) vgNext(); else vgCheck(); });
+vgEl('vgIn1').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); vgEl('vgIn2').focus(); } });
+vgEl('vgIn2').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); vgCheck(); } });
+vgEl('vgNewRound').addEventListener('click', vgStart);
+vgUpdateLabels();
+
 // ── TAB SWITCHING ─────────────────────────────────────────────
 const tabDictBtn     = document.getElementById('tabDict');
 const tabGameBtn     = document.getElementById('tabGame');
 const tabRulesBtn    = document.getElementById('tabRules');
 const tabVerbsBtn    = document.getElementById('tabVerbs');
+const tabVGameBtn    = document.getElementById('tabVGame');
 const verbsViewEl    = document.getElementById('verbsView');
 const controlsWrapEl = document.querySelector('.controls-wrap');
 const rulesViewEl    = document.getElementById('rulesView');
@@ -3070,6 +3237,8 @@ function switchTab(tab) {
   tabGameBtn.classList.remove('tab-active');
   tabRulesBtn.classList.remove('tab-active');
   tabVerbsBtn.classList.remove('tab-active');
+  tabVGameBtn.classList.remove('tab-active');
+  vgViewEl.style.display = 'none';
   verbsViewEl.style.display = 'none';
 
   if (tab === 'game') {
@@ -3079,6 +3248,14 @@ function switchTab(tab) {
     gameViewEl.style.display     = 'block';
     rulesViewEl.style.display    = 'none';
     startRound();
+  } else if (tab === 'vgame') {
+    tabVGameBtn.classList.add('tab-active');
+    controlsWrapEl.style.display = 'none';
+    mainContent.style.display    = 'none';
+    gameViewEl.style.display     = 'none';
+    rulesViewEl.style.display    = 'none';
+    vgViewEl.style.display       = 'block';
+    vgStart();
   } else if (tab === 'verbs') {
     tabVerbsBtn.classList.add('tab-active');
     controlsWrapEl.style.display = 'none';
@@ -3105,6 +3282,7 @@ tabDictBtn.addEventListener('click',  () => switchTab('dict'));
 tabGameBtn.addEventListener('click',  () => switchTab('game'));
 tabRulesBtn.addEventListener('click', () => switchTab('rules'));
 tabVerbsBtn.addEventListener('click', () => switchTab('verbs'));
+tabVGameBtn.addEventListener('click', () => switchTab('vgame'));
 </script>
 </body>
 </html>
