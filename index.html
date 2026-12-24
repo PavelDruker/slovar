@@ -424,6 +424,20 @@
   .tab-btn:hover { color: var(--text); }
   .tab-btn.tab-active { background: var(--accent); color: #fff; }
 
+  /* ── VERBS VIEW ── */
+  #verbsView { max-width: 760px; margin: 0 auto; padding: 24px 16px calc(80px + env(safe-area-inset-bottom, 0px)); display: none; }
+  .verbs-search { width: 100%; padding: 11px 14px; margin-bottom: 16px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; outline: none; }
+  .verbs-search:focus { border-color: var(--accent); }
+  .verbs-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 4px 20px var(--shadow); overflow-x: auto; }
+  .verbs-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+  .verbs-table th { text-align: left; padding: 12px 14px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted2); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--card); }
+  .verbs-table td { padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .verbs-table tr:last-child td { border-bottom: none; }
+  .verbs-table td.v-inf { font-weight: 600; color: var(--accent); }
+  .verbs-table td.v-ru { color: var(--muted2); }
+  .verbs-table tr.verbs-group td { background: var(--accent-dim); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 8px 14px; }
+  .verbs-empty { display: none; text-align: center; padding: 24px; color: var(--muted2); }
+
   /* ── GAME VIEW ── */
   #gameView { max-width: 560px; margin: 0 auto; padding: 32px 16px calc(80px + env(safe-area-inset-bottom, 0px)); display: none; }
   .game-header {
@@ -587,6 +601,10 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
       Правила
     </button>
+    <button class="tab-btn" id="tabVerbs">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      Глаголы
+    </button>
   </div>
 </nav>
 
@@ -684,6 +702,18 @@
         <div id="resultsCorrectWords"></div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Verbs View -->
+<div id="verbsView">
+  <input class="verbs-search" id="verbsSearch" type="text" placeholder="Поиск глагола (EN или RU)…" autocomplete="off" autocorrect="off" spellcheck="false">
+  <div class="verbs-wrap">
+    <table class="verbs-table">
+      <thead><tr><th>Infinitive</th><th>Past Simple</th><th>Past Participle</th><th>Перевод</th></tr></thead>
+      <tbody id="verbsBody"></tbody>
+    </table>
+    <div class="verbs-empty" id="verbsEmpty">Ничего не найдено</div>
   </div>
 </div>
 
@@ -3000,10 +3030,37 @@ gameSubmitEl.addEventListener('click', submitGameAnswer);
 gameInputEl.addEventListener('keydown', e => { if (e.key === 'Enter') submitGameAnswer(); });
 document.getElementById('btnNewRound').addEventListener('click', startRound);
 
+const IRREGULAR_VERBS = [["become", "became", "become", "становиться"], ["get", "got", "got (US: gotten)", "получать / становиться / добираться"], ["go", "went", "been / gone", "идти / ехать"], ["have", "had", "had", "иметь"], ["leave", "left", "left", "покидать / уходить / оставлять"], ["make", "made", "made", "делать / создавать"], ["meet", "met", "met", "встречать / знакомиться"], ["win", "won", "won", "выигрывать / побеждать"], ["write", "wrote", "written", "писать"], ["be", "was / were", "been", "быть"], ["begin", "began", "begun", "начинать"], ["break", "broke", "broken", "ломать"], ["bring", "brought /brɔːt/", "brought /brɔːt/", "приносить"], ["buy", "bought /bɔːt/", "bought /bɔːt/", "покупать"], ["can", "could", "been able", "мочь / уметь"], ["catch", "caught /kɔːt/", "caught /kɔːt/", "ловить"], ["choose", "chose", "chosen", "выбирать"], ["come", "came", "come", "приходить"], ["cost", "cost", "cost", "стоить"], ["cut", "cut", "cut", "резать"], ["do", "did", "done /dʌn/", "делать"], ["drink", "drank", "drunk", "пить"], ["drive", "drove", "driven", "водить (машину)"], ["eat", "ate", "eaten", "есть"], ["fall", "fell", "fallen", "падать"], ["feel", "felt", "felt", "чувствовать"], ["find", "found", "found", "находить"], ["fly", "flew /fluː/", "flown /fləʊn/", "летать"], ["forget", "forgot", "forgotten", "забывать"], ["give", "gave", "given", "давать"], ["hear", "heard /hɜːd/", "heard /hɜːd/", "слышать"], ["hold", "held", "held", "держать"], ["know", "knew /njuː/", "known /nəʊn/", "знать"], ["learn", "learned / learnt", "learned / learnt", "учить / учиться"], ["lose", "lost", "lost", "терять / проигрывать"], ["pay", "paid", "paid", "платить"], ["put", "put", "put", "класть"], ["read", "read /red/", "read /red/", "читать"], ["ride", "rode", "ridden", "ездить верхом"], ["run", "ran", "run", "бегать"], ["say", "said /sed/", "said /sed/", "говорить / сказать"], ["see", "saw /sɔː/", "seen", "видеть"], ["sell", "sold", "sold", "продавать"], ["send", "sent", "sent", "отправлять"], ["sing", "sang", "sung", "петь"], ["sit", "sat", "sat", "сидеть"], ["sleep", "slept", "slept", "спать"], ["speak", "spoke", "spoken", "говорить"], ["spell", "spelled / spelt", "spelled / spelt", "произносить по буквам"], ["spend", "spent", "spent", "тратить"], ["stand", "stood", "stood", "стоять"], ["swim", "swam", "swum", "плавать"], ["take", "took", "taken", "брать"], ["teach", "taught /tɔːt/", "taught /tɔːt/", "преподавать"], ["tell", "told", "told", "рассказывать"], ["think", "thought /θɔːt/", "thought /θɔːt/", "думать"], ["understand", "understood", "understood", "понимать"], ["wear", "wore", "worn", "носить (одежду)"]];
+const IRREGULAR_FIRST = 9;
+
+// ── IRREGULAR VERBS TAB ───────────────────────────────────────
+const verbsBodyEl = document.getElementById('verbsBody');
+const verbsEmptyEl = document.getElementById('verbsEmpty');
+function renderVerbs(q) {
+  q = (q || '').toLowerCase().trim();
+  let html = '', shown = 0, lastGroup = -1;
+  IRREGULAR_VERBS.forEach((v, i) => {
+    if (q && !v.join(' ').toLowerCase().includes(q)) return;
+    const g = i < IRREGULAR_FIRST ? 0 : 1;
+    if (!q && g !== lastGroup) {
+      html += '<tr class="verbs-group"><td colspan="4">' + (g === 0 ? 'Мои глаголы' : 'Остальные глаголы') + '</td></tr>';
+      lastGroup = g;
+    }
+    html += '<tr><td class="v-inf">' + v[0] + '</td><td>' + v[1] + '</td><td>' + v[2] + '</td><td class="v-ru">' + v[3] + '</td></tr>';
+    shown++;
+  });
+  verbsBodyEl.innerHTML = html;
+  verbsEmptyEl.style.display = shown ? 'none' : 'block';
+}
+renderVerbs('');
+document.getElementById('verbsSearch').addEventListener('input', e => renderVerbs(e.target.value));
+
 // ── TAB SWITCHING ─────────────────────────────────────────────
 const tabDictBtn     = document.getElementById('tabDict');
 const tabGameBtn     = document.getElementById('tabGame');
 const tabRulesBtn    = document.getElementById('tabRules');
+const tabVerbsBtn    = document.getElementById('tabVerbs');
+const verbsViewEl    = document.getElementById('verbsView');
 const controlsWrapEl = document.querySelector('.controls-wrap');
 const rulesViewEl    = document.getElementById('rulesView');
 
@@ -3012,6 +3069,8 @@ function switchTab(tab) {
   tabDictBtn.classList.remove('tab-active');
   tabGameBtn.classList.remove('tab-active');
   tabRulesBtn.classList.remove('tab-active');
+  tabVerbsBtn.classList.remove('tab-active');
+  verbsViewEl.style.display = 'none';
 
   if (tab === 'game') {
     tabGameBtn.classList.add('tab-active');
@@ -3020,6 +3079,13 @@ function switchTab(tab) {
     gameViewEl.style.display     = 'block';
     rulesViewEl.style.display    = 'none';
     startRound();
+  } else if (tab === 'verbs') {
+    tabVerbsBtn.classList.add('tab-active');
+    controlsWrapEl.style.display = 'none';
+    mainContent.style.display    = 'none';
+    gameViewEl.style.display     = 'none';
+    rulesViewEl.style.display    = 'none';
+    verbsViewEl.style.display    = 'block';
   } else if (tab === 'rules') {
     tabRulesBtn.classList.add('tab-active');
     controlsWrapEl.style.display = 'none';
@@ -3038,6 +3104,7 @@ function switchTab(tab) {
 tabDictBtn.addEventListener('click',  () => switchTab('dict'));
 tabGameBtn.addEventListener('click',  () => switchTab('game'));
 tabRulesBtn.addEventListener('click', () => switchTab('rules'));
+tabVerbsBtn.addEventListener('click', () => switchTab('verbs'));
 </script>
 </body>
 </html>
