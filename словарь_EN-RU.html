@@ -447,6 +447,15 @@
   #vgSubmit { width: 100%; margin-top: 6px; }
   .tab-bar-inner { overflow-x: auto; }
 
+  /* ── TEXT TO SPEECH ── */
+  .speak-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 6px; padding: 0; vertical-align: middle; flex-shrink: 0; background: transparent; border: none; border-radius: 8px; color: var(--muted2); cursor: pointer; transition: color .2s, background .2s; touch-action: manipulation; }
+  .speak-btn:hover { color: var(--accent); background: var(--accent-dim); }
+  .speak-btn svg { width: 15px; height: 15px; pointer-events: none; }
+  .game-card { position: relative; }
+  .speak-card-btn { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; margin: 0; }
+  .speak-card-btn svg { width: 19px; height: 19px; }
+  .no-tts .speak-btn, .no-tts .speak-auto-btn { display: none !important; }
+
   /* ── GAME VIEW ── */
   #gameView { max-width: 560px; margin: 0 auto; padding: 32px 16px calc(80px + env(safe-area-inset-bottom, 0px)); display: none; }
   .game-header {
@@ -676,6 +685,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="9" x2="21" y2="9"/><line x1="10" y1="15" x2="21" y2="15"/><line x1="4" y1="9" x2="4.01" y2="9"/><line x1="4" y1="15" x2="4.01" y2="15"/></svg>
       <span id="gameCountLabel">20 слов</span>
     </button>
+    <button class="tbtn speak-auto-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span class="speak-auto-label"></span></button>
   </div>
   <div class="game-header">
     <div class="game-progress-text">Слово <span id="gameWordNum">1</span> из <span id="gameWordTotal">20</span></div>
@@ -685,6 +695,7 @@
     <div class="game-progress-bar" id="gameProgressBar"></div>
   </div>
   <div class="game-card" id="gameCard">
+    <button type="button" class="speak-btn speak-card-btn" id="gameSpeak" title="Озвучить" aria-label="Озвучить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
     <div class="game-word-en" id="gameWordEn">—</div>
     <div class="game-input-wrap">
       <input type="text" id="gameInput" class="game-input" placeholder="Введите перевод на русском…" autocomplete="off" autocorrect="off" spellcheck="false">
@@ -735,6 +746,7 @@
   <div class="game-topics-bar">
     <button class="tbtn" id="vgPoolBtn"><span id="vgPoolLabel">Мои глаголы</span></button>
     <button class="tbtn" id="vgSizeBtn"><span id="vgSizeLabel">10 глаголов</span></button>
+    <button class="tbtn speak-auto-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span class="speak-auto-label"></span></button>
   </div>
   <div class="game-header">
     <div class="game-progress-text">Глагол <span id="vgNum">1</span> из <span id="vgTotal">10</span></div>
@@ -742,6 +754,7 @@
   </div>
   <div class="game-progress-bar-wrap"><div class="game-progress-bar" id="vgBar"></div></div>
   <div class="game-card" id="vgCard">
+    <button type="button" class="speak-btn speak-card-btn" id="vgSpeak" title="Озвучить" aria-label="Озвучить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
     <div class="game-word-en" id="vgInf">—</div>
     <div class="vg-translation" id="vgRu"></div>
     <div class="vg-field">
@@ -2436,6 +2449,58 @@ function updateSectionCount(secId) {
   block.querySelector('.section-count').textContent = sec.words.length + ' ' + pluralWords(sec.words.length);
 }
 
+// ── TEXT TO SPEECH ────────────────────────────────────────────
+const TTS_OK = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+if (!TTS_OK) document.documentElement.classList.add('no-tts');
+const SPK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
+let ttsVoice = null;
+function ttsPickVoice() {
+  const vs = speechSynthesis.getVoices();
+  ttsVoice = vs.find(v => v.lang === 'en-US') || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if (TTS_OK) {
+  ttsPickVoice();
+  if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', ttsPickVoice);
+}
+function ttsClean(t) {
+  return String(t)
+    .replace(/\s\/[^\/\s]+\/(?=\s|$)/g, ' ')
+    .replace(/\(([^)]*:[^)]*)\)/g, (m, i) => ', ' + i.replace(/^[^:]*:\s*/, ''))
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s[\/–—-]\s/g, ', ')
+    .replace(/\s+/g, ' ').trim();
+}
+function speak(text) {
+  if (!TTS_OK) return;
+  const t = ttsClean(text);
+  if (!t) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = ttsVoice ? ttsVoice.lang : 'en-US';
+    if (ttsVoice) u.voice = ttsVoice;
+    u.rate = 0.9;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+let speakAuto = lsGet('dict-speak-auto', '1') === '1';
+function speakAutoSay(t) { if (speakAuto) speak(t); }
+function updateAutoBtns() {
+  document.querySelectorAll('.speak-auto-label').forEach(e => { e.textContent = speakAuto ? 'Авто-озвучка: вкл' : 'Авто-озвучка: выкл'; });
+}
+function speakBtn(t, cls) {
+  return '<button type="button" class="speak-btn ' + (cls || '') + '" data-say="' + esc(t).replace(/"/g, '&quot;') + '" title="Озвучить" aria-label="Озвучить">' + SPK_ICON + '</button>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.speak-btn');
+  if (b) { e.stopPropagation(); speak(b.dataset.say); return; }
+  if (e.target.closest('.speak-auto-btn')) {
+    speakAuto = !speakAuto;
+    lsSet('dict-speak-auto', speakAuto ? '1' : '0');
+    updateAutoBtns();
+  }
+});
+
 function buildWordRow(en, ru, isCustom) {
   const row = document.createElement('div');
   row.className = 'word-row';
@@ -2443,7 +2508,7 @@ function buildWordRow(en, ru, isCustom) {
   row.dataset.ru = ru.toLowerCase();
   row.dataset.enOrig = en;
   if (isCustom) row.dataset.custom = '1';
-  row.innerHTML = `<span class="word-en">${esc(en)}</span><span class="word-sep">—</span><span class="word-ru" title="Нажмите, чтобы показать перевод">${esc(ru)}</span><button class="word-delete" title="Удалить">×</button>`;
+  row.innerHTML = `<span class="word-en">${esc(en)}</span>${speakBtn(en)}<span class="word-sep">—</span><span class="word-ru" title="Нажмите, чтобы показать перевод">${esc(ru)}</span><button class="word-delete" title="Удалить">×</button>`;
   if (allWordsRevealed) row.querySelector('.word-ru').classList.add('revealed');
   row.querySelector('.word-ru').addEventListener('click', function() { this.classList.toggle('revealed'); });
   row.querySelector('.word-delete').addEventListener('click', () => deleteWord(en, ru, row, isCustom));
@@ -2998,6 +3063,8 @@ function showGameWord() {
   gameFeedbackEl.className   = 'game-feedback';
   gameSubmitEl.textContent   = 'Проверить';
   gameWordEnEl.textContent   = gameWords[gameIndex].en;
+  document.getElementById('gameSpeak').dataset.say = gameWords[gameIndex].en;
+  speakAutoSay(gameWords[gameIndex].en);
   updateGameHeader();
   gameBarEl.style.width = (gameIndex / gameWords.length * 100) + '%';
   setTimeout(() => gameInputEl.focus(), 50);
@@ -3064,7 +3131,7 @@ function showGameResults() {
   wrongWords.forEach(w => {
     const div = document.createElement('div');
     div.className = 'results-word-item item-wrong';
-    div.innerHTML = `<div class="results-item-row"><span class="results-item-en">${esc(w.en)}</span><span class="results-item-sep">—</span><span class="results-item-ru">${esc(w.ru)}</span></div><div class="results-item-user">Вы написали: <s>${esc(w.userAnswer)}</s></div>`;
+    div.innerHTML = `<div class="results-item-row"><span class="results-item-en">${esc(w.en)}</span>${speakBtn(w.en)}<span class="results-item-sep">—</span><span class="results-item-ru">${esc(w.ru)}</span></div><div class="results-item-user">Вы написали: <s>${esc(w.userAnswer)}</s></div>`;
     wrongContainer.appendChild(div);
   });
 
@@ -3077,7 +3144,7 @@ function showGameResults() {
   correctWords.forEach(w => {
     const div = document.createElement('div');
     div.className = 'results-word-item item-correct';
-    div.innerHTML = `<div class="results-item-row"><span class="results-item-en">${esc(w.en)}</span><span class="results-item-sep">—</span><span class="results-item-ru">${esc(w.ru)}</span></div>`;
+    div.innerHTML = `<div class="results-item-row"><span class="results-item-en">${esc(w.en)}</span>${speakBtn(w.en)}<span class="results-item-sep">—</span><span class="results-item-ru">${esc(w.ru)}</span></div>`;
     correctContainer.appendChild(div);
   });
 
@@ -3104,7 +3171,7 @@ function renderVerbs(q) {
       html += '<tr class="verbs-group"><td colspan="4">' + (g === 0 ? 'Мои глаголы' : 'Остальные глаголы') + '</td></tr>';
       lastGroup = g;
     }
-    html += '<tr><td class="v-inf">' + v[0] + '</td><td>' + v[1] + '</td><td>' + v[2] + '</td><td class="v-ru">' + v[3] + '</td></tr>';
+    html += '<tr><td class="v-inf">' + v[0] + speakBtn(v[0]) + '</td><td>' + v[1] + speakBtn(v[1]) + '</td><td>' + v[2] + speakBtn(v[2]) + '</td><td class="v-ru">' + v[3] + '</td></tr>';
     shown++;
   });
   verbsBodyEl.innerHTML = html;
@@ -3165,6 +3232,8 @@ function vgShow() {
   vgEl('vgNum').textContent = vgIdx + 1;
   vgEl('vgBar').style.width = (vgIdx / vgQueue.length * 100) + '%';
   vgEl('vgInf').textContent = v[0];
+  vgEl('vgSpeak').dataset.say = v[0];
+  speakAutoSay(v[0]);
   vgEl('vgRu').textContent = v[3];
   [vgEl('vgIn1'), vgEl('vgIn2')].forEach(i => { i.value = ''; i.disabled = false; i.classList.remove('correct-border', 'wrong-border'); });
   vgEl('vgFeedback').textContent = ''; vgEl('vgFeedback').className = 'game-feedback';
@@ -3187,6 +3256,8 @@ function vgCheck() {
   fb.className = 'game-feedback ' + (ok ? 'correct' : 'wrong');
   fb.textContent = ok ? 'Правильно!' : 'Неверно. Правильно: ' + v[0] + ' – ' + v[1] + ' – ' + v[2];
   vgChecked = true;
+  vgEl('vgSpeak').dataset.say = v[0] + ', ' + v[1] + ', ' + v[2];
+  speakAutoSay(v[0] + ', ' + v[1] + ', ' + v[2]);
   const last = vgIdx === vgQueue.length - 1;
   vgEl('vgSubmit').textContent = last ? 'Результаты' : 'Дальше';
   vgEl('vgSubmit').focus();
@@ -3197,7 +3268,7 @@ function vgNext() {
 }
 function vgItem(r) {
   const user = (r.a1 || '—') + ' – ' + (r.a2 || '—');
-  return '<div class="results-word-item ' + (r.ok ? 'item-correct' : 'item-wrong') + '"><div class="results-item-row"><span class="results-item-en">' + esc(r.v[0]) + '</span><span class="results-item-sep">–</span><span class="results-item-ru">' + esc(r.v[1] + ' – ' + r.v[2]) + '</span></div>' + (r.ok ? '' : '<div class="results-item-user">Ваш ответ: <s>' + esc(user) + '</s></div>') + '</div>';
+  return '<div class="results-word-item ' + (r.ok ? 'item-correct' : 'item-wrong') + '"><div class="results-item-row"><span class="results-item-en">' + esc(r.v[0]) + '</span>' + speakBtn(r.v[0] + ', ' + r.v[1] + ', ' + r.v[2]) + '<span class="results-item-sep">–</span><span class="results-item-ru">' + esc(r.v[1] + ' – ' + r.v[2]) + '</span></div>' + (r.ok ? '' : '<div class="results-item-user">Ваш ответ: <s>' + esc(user) + '</s></div>') + '</div>';
 }
 function vgFinish() {
   vgEl('vgBar').style.width = '100%';
@@ -3220,6 +3291,7 @@ vgEl('vgIn1').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 vgEl('vgIn2').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); vgCheck(); } });
 vgEl('vgNewRound').addEventListener('click', vgStart);
 vgUpdateLabels();
+updateAutoBtns();
 
 // ── TAB SWITCHING ─────────────────────────────────────────────
 const tabDictBtn     = document.getElementById('tabDict');
