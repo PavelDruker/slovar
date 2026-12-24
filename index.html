@@ -2456,19 +2456,26 @@ const SPK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 let ttsVoice = null;
 function ttsPickVoice() {
   const vs = speechSynthesis.getVoices();
-  ttsVoice = vs.find(v => v.lang === 'en-US') || vs.find(v => /^en/i.test(v.lang)) || null;
+  const en = vs.filter(v => /^en[-_]/i.test(v.lang));
+  const us = en.filter(v => /en[-_]US/i.test(v.lang));
+  const best = list => list.find(v => /natural|online/i.test(v.name)) || list.find(v => /google/i.test(v.name)) || list.find(v => /samantha|aria|jenny|guy|zira|david/i.test(v.name)) || list[0];
+  ttsVoice = best(us) || best(en) || null;
 }
 if (TTS_OK) {
   ttsPickVoice();
   if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', ttsPickVoice);
 }
+// Слова, которые браузерный голос читает неправильно: написание -> как произнести
+const TTS_FIX = { written: 'ritten' };
 function ttsClean(t) {
   return String(t)
-    .replace(/\s\/[^\/\s]+\/(?=\s|$)/g, ' ')
+    .replace(/\b(read|said) \/(red|sed)\/(?=[\s,;.]|$)/gi, '$2')
+    .replace(/\s\/[^\/\s]+\/(?=[\s,;.]|$)/g, ' ')
     .replace(/\(([^)]*:[^)]*)\)/g, (m, i) => ', ' + i.replace(/^[^:]*:\s*/, ''))
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\s[\/–—-]\s/g, ', ')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/\s+/g, ' ').trim()
+    .replace(/\b[a-z']+\b/gi, w => TTS_FIX[w.toLowerCase()] || w);
 }
 function speak(text) {
   if (!TTS_OK) return;
